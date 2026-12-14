@@ -12,6 +12,7 @@ import {
   Info
 } from 'lucide-react';
 import { jarvisAudio } from '../utils/audioSynthesizer';
+import { subscribeRealSatellites } from '../lib/realSatellites';
 
 interface GeoNode {
   id: string;
@@ -112,14 +113,16 @@ export const GlobalGeoSyncMap: React.FC = () => {
     }
   ];
 
-  // Live satellite orbital position (Starlink V3 Bird over Arabian Gulf)
-  const activeSatellite = {
-    name: 'Starlink V3-Direct (Bird SV-418)',
-    lat: 27.8,
-    lon: 52.4,
-    altitudeKm: 550.4,
-    elevationDeg: 68.4
-  };
+  // LIVE satellite orbital position from real NORAD TLEs (SGP4). Null until the feed connects.
+  const [activeSatellite, setActiveSatellite] = useState<{ name: string; lat: number; lon: number; altitudeKm: number; elevationDeg: number } | null>(null);
+  useEffect(() => {
+    return subscribeRealSatellites((snap) => {
+      const top = snap.nodes[0];
+      if (top) {
+        setActiveSatellite({ name: top.name, lat: top.currentLat, lon: top.currentLon, altitudeKm: top.altitudeKm, elevationDeg: top.elevationDeg });
+      }
+    });
+  }, []);
 
   useEffect(() => {
     if (!svgRef.current) return;
@@ -216,7 +219,7 @@ export const GlobalGeoSyncMap: React.FC = () => {
 
     // Master Leo Location in Dubai
     const masterPos = projection([55.2708, 25.2048]) || [0, 0];
-    const satPos = projection([activeSatellite.lon, activeSatellite.lat]) || [0, 0];
+    const satPos = activeSatellite ? (projection([activeSatellite.lon, activeSatellite.lat]) || [0, 0]) : [-100, -100];
 
     // Beamforming Coverage Footprint (Ellipse over Dubai & Arabian Gulf)
     if (showBeamCone) {
@@ -286,7 +289,7 @@ export const GlobalGeoSyncMap: React.FC = () => {
       .attr('font-size', '9px')
       .attr('font-family', 'ui-monospace, monospace')
       .attr('font-weight', 'bold')
-      .text(`LEO BIRD SV-418 (550km)`);
+      .text(activeSatellite ? `${activeSatellite.name} (${Math.round(activeSatellite.altitudeKm)}km)` : 'ACQUIRING LIVE TLE…');
 
     // Render Nodes
     nodes.forEach(n => {

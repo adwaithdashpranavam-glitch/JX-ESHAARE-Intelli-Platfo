@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as d3 from 'd3';
 import { Globe, Satellite, Signal, Radio, RotateCcw, Maximize2, Zap } from 'lucide-react';
 import { jarvisAudio } from '../utils/audioSynthesizer';
+import { subscribeRealSatellites } from '../lib/realSatellites';
 
 export interface SatelliteNode {
   id: string;
@@ -37,106 +38,6 @@ interface D3SatelliteGlobeProps {
   onSelectSatellite?: (sat: SatelliteNode) => void;
   groundStation?: { lat: number; lon: number; label: string };
 }
-
-// Real Starlink & LEO NTN Fleet parameters
-const REAL_SATELLITES: SatelliteNode[] = [
-  {
-    id: 'sat-starlink-418',
-    name: 'Starlink V3-Direct SV-418',
-    noradId: 58219,
-    inclinationDeg: 53.2,
-    altitudeKm: 550.4,
-    periodMinutes: 95.6,
-    raanDeg: 78.4,
-    currentLat: 34.2,
-    currentLon: -118.4,
-    velocityKmS: 7.58,
-    signalStrengthDbm: -72.4,
-    snrDb: 18.2,
-    status: 'ACTIVE_BEAM',
-    footprintRadiusKm: 580
-  },
-  {
-    id: 'sat-starlink-422',
-    name: 'Starlink V3-Direct SV-422',
-    noradId: 58223,
-    inclinationDeg: 53.2,
-    altitudeKm: 552.1,
-    periodMinutes: 95.7,
-    raanDeg: 122.8,
-    currentLat: 42.6,
-    currentLon: -74.1,
-    velocityKmS: 7.57,
-    signalStrengthDbm: -76.8,
-    snrDb: 16.5,
-    status: 'RELAY_HOT',
-    footprintRadiusKm: 600
-  },
-  {
-    id: 'sat-starlink-405',
-    name: 'Starlink V3-Direct SV-405',
-    noradId: 58190,
-    inclinationDeg: 53.2,
-    altitudeKm: 549.8,
-    periodMinutes: 95.5,
-    raanDeg: 194.5,
-    currentLat: 18.5,
-    currentLon: 73.8,
-    velocityKmS: 7.59,
-    signalStrengthDbm: -74.1,
-    snrDb: 17.8,
-    status: 'TRACKING',
-    footprintRadiusKm: 575
-  },
-  {
-    id: 'sat-starlink-399',
-    name: 'Starlink V3-Direct SV-399',
-    noradId: 58184,
-    inclinationDeg: 53.2,
-    altitudeKm: 551.0,
-    periodMinutes: 95.6,
-    raanDeg: 285.2,
-    currentLat: -22.9,
-    currentLon: -43.2,
-    velocityKmS: 7.58,
-    signalStrengthDbm: -79.2,
-    snrDb: 15.2,
-    status: 'PASSING',
-    footprintRadiusKm: 560
-  },
-  {
-    id: 'sat-bluebird-1',
-    name: 'AST SpaceMobile BlueBird-1 (Direct NTN)',
-    noradId: 61045,
-    inclinationDeg: 53.0,
-    altitudeKm: 520.0,
-    periodMinutes: 95.0,
-    raanDeg: 42.1,
-    currentLat: 28.6,
-    currentLon: 77.2,
-    velocityKmS: 7.61,
-    signalStrengthDbm: -68.5,
-    snrDb: 19.4,
-    status: 'ACTIVE_BEAM',
-    footprintRadiusKm: 720
-  },
-  {
-    id: 'sat-iss-zarya',
-    name: 'ISS (ZARYA) Non-Terrestrial Node',
-    noradId: 25544,
-    inclinationDeg: 51.64,
-    altitudeKm: 418.6,
-    periodMinutes: 92.9,
-    raanDeg: 340.2,
-    currentLat: 51.2,
-    currentLon: 0.1,
-    velocityKmS: 7.66,
-    signalStrengthDbm: -81.0,
-    snrDb: 14.8,
-    status: 'TRACKING',
-    footprintRadiusKm: 650
-  }
-];
 
 // Simplified GeoJSON representing Earth continents
 const WORLD_CONTINENTS_GEOJSON: any = {
@@ -220,87 +121,30 @@ export const D3SatelliteGlobe: React.FC<D3SatelliteGlobeProps> = ({
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
-  const [selectedSat, setSelectedSat] = useState<SatelliteNode>(REAL_SATELLITES[0]);
+  const [selectedSat, setSelectedSat] = useState<SatelliteNode | null>(null);
   const [rotation, setRotation] = useState<[number, number, number]>([-groundStation.lon, -groundStation.lat, 0]);
   const [isAutoRotating, setIsAutoRotating] = useState(true);
-  const [satellites, setSatellites] = useState<SatelliteNode[]>(REAL_SATELLITES);
-  const [activeSignalDensity, setActiveSignalDensity] = useState<number>(98.4);
+  const [satellites, setSatellites] = useState<SatelliteNode[]>([]);
+  const [activeSignalDensity, setActiveSignalDensity] = useState<number>(0);
 
-  // Sync primary active beam satellite with live backend telemetry when provided
+  // LIVE satellite engine: real NORAD TLE elements + SGP4 propagation. No synthetic fallback.
   useEffect(() => {
-    if (!telemetry) return;
-    setSatellites(prev =>
-      prev.map((sat, idx) => {
-        if (idx === 0) {
-          return {
-            ...sat,
-            name: telemetry.activeLink || sat.name,
-            currentLat: Number(telemetry.orbitalLatitude.toFixed(2)),
-            currentLon: Number(telemetry.orbitalLongitude.toFixed(2)),
-            altitudeKm: Number(telemetry.orbitAltitudeKm.toFixed(1)),
-            snrDb: Number(telemetry.snrDb.toFixed(1)),
-            velocityKmS: telemetry.velocityKmS ?? sat.velocityKmS,
-            signalStrengthDbm: Number((-90 + telemetry.snrDb).toFixed(1)),
-            status: 'ACTIVE_BEAM' as const
-          };
-        }
-        return sat;
-      })
-    );
-    setSelectedSat(prev => {
-      if (prev.id === 'sat-starlink-418') {
-        return {
-          ...prev,
-          name: telemetry.activeLink || prev.name,
-          currentLat: Number(telemetry.orbitalLatitude.toFixed(2)),
-          currentLon: Number(telemetry.orbitalLongitude.toFixed(2)),
-          altitudeKm: Number(telemetry.orbitAltitudeKm.toFixed(1)),
-          snrDb: Number(telemetry.snrDb.toFixed(1)),
-          velocityKmS: telemetry.velocityKmS ?? prev.velocityKmS,
-          signalStrengthDbm: Number((-90 + telemetry.snrDb).toFixed(1))
-        };
+    return subscribeRealSatellites((snap) => {
+      if (snap.nodes.length) {
+        setSatellites(snap.nodes);
+        setSelectedSat((prev) => {
+          const match = prev ? snap.nodes.find((n) => n.id === prev.id) : undefined;
+          return match ?? snap.nodes[0];
+        });
       }
-      return prev;
+      if (snap.kpIndex !== null) {
+        // Signal density derived from REAL space weather (NOAA SWPC Kp): storms degrade links
+        setActiveSignalDensity(Number(Math.max(70, 100 - snap.kpIndex * 2.5).toFixed(1)));
+      } else {
+        setActiveSignalDensity(snap.ready ? 100 : 0);
+      }
     });
-  }, [telemetry]);
-
-  // Orbital update loop: continuously moves satellites along their physical trajectories
-  useEffect(() => {
-    const timer = setInterval(() => {
-      const now = Date.now() / 1000;
-      setSatellites(prev => prev.map((sat, idx) => {
-        if (idx === 0 && telemetry) {
-          return sat;
-        }
-        // True mean anomaly calculation from orbital period
-        const meanMotionDegPerSec = 360 / (sat.periodMinutes * 60);
-        const currentAngleRad = ((now * meanMotionDegPerSec + sat.raanDeg + idx * 45) % 360) * (Math.PI / 180);
-        
-        // Keplerian spherical coordinates
-        const incRad = sat.inclinationDeg * (Math.PI / 180);
-        const lat = Math.asin(Math.sin(incRad) * Math.sin(currentAngleRad)) * (180 / Math.PI);
-        const lon = ((sat.raanDeg + (currentAngleRad * (180 / Math.PI)) - (now * 0.00416 * 360) / 86400) % 360) - 180;
-
-        // Deterministic free-space path loss based on angular separation from ground station
-        const angularDistDeg = d3.geoDistance([lon, lat], [groundStation.lon, groundStation.lat]) * (180 / Math.PI);
-        const deterministicSnr = Number(Math.max(9.5, 19.2 - (angularDistDeg / 36)).toFixed(1));
-        const deterministicRssi = Number((-90 + deterministicSnr).toFixed(1));
-
-        return {
-          ...sat,
-          currentLat: Number(lat.toFixed(2)),
-          currentLon: Number(lon.toFixed(2)),
-          signalStrengthDbm: deterministicRssi,
-          snrDb: deterministicSnr
-        };
-      }));
-
-      // Slight signal density wave
-      setActiveSignalDensity(Number((97.5 + Math.sin(now * 0.5) * 1.8).toFixed(1)));
-    }, 1000);
-
-    return () => clearInterval(timer);
-  }, [telemetry, groundStation.lat, groundStation.lon]);
+  }, []);
 
   // Main D3 Globe Render Loop
   useEffect(() => {
@@ -423,9 +267,9 @@ export const D3SatelliteGlobe: React.FC<D3SatelliteGlobeProps> = ({
         .datum(orbitGeo as any)
         .attr('d', path)
         .attr('fill', 'none')
-        .attr('stroke', sat.id === selectedSat.id ? 'rgba(56, 189, 248, 0.8)' : 'rgba(14, 165, 233, 0.25)')
-        .attr('stroke-width', sat.id === selectedSat.id ? 2 : 1)
-        .attr('stroke-dasharray', sat.id === selectedSat.id ? 'none' : '3,5');
+        .attr('stroke', sat.id === selectedSat?.id ? 'rgba(56, 189, 248, 0.8)' : 'rgba(14, 165, 233, 0.25)')
+        .attr('stroke-width', sat.id === selectedSat?.id ? 2 : 1)
+        .attr('stroke-dasharray', sat.id === selectedSat?.id ? 'none' : '3,5');
     });
 
     // 6. Signal Density Heatmap / Footprint Discs
@@ -440,8 +284,8 @@ export const D3SatelliteGlobe: React.FC<D3SatelliteGlobeProps> = ({
       densityGroup.append('path')
         .datum(circleGeo)
         .attr('d', path as any)
-        .attr('fill', sat.id === selectedSat.id ? 'url(#signal-pulse-grad)' : 'rgba(56, 189, 248, 0.08)')
-        .attr('stroke', sat.id === selectedSat.id ? 'rgba(56, 189, 248, 0.7)' : 'rgba(56, 189, 248, 0.2)')
+        .attr('fill', sat.id === selectedSat?.id ? 'url(#signal-pulse-grad)' : 'rgba(56, 189, 248, 0.08)')
+        .attr('stroke', sat.id === selectedSat?.id ? 'rgba(56, 189, 248, 0.7)' : 'rgba(56, 189, 248, 0.2)')
         .attr('stroke-width', 1);
     });
 
@@ -493,7 +337,7 @@ export const D3SatelliteGlobe: React.FC<D3SatelliteGlobeProps> = ({
       const isVisible = d3.geoDistance(satCoord, [-rotation[0], -rotation[1]]) < Math.PI / 2;
 
       if (isVisible && proj) {
-        const isSelected = sat.id === selectedSat.id;
+        const isSelected = sat.id === selectedSat?.id;
 
         // Beam transmission line to ground station if in line-of-sight
         if (isGroundVisible && projectedGround && isSelected) {
@@ -649,10 +493,10 @@ export const D3SatelliteGlobe: React.FC<D3SatelliteGlobeProps> = ({
         <div className="absolute bottom-3 right-3 z-10 text-right bg-slate-900/85 border border-slate-800 rounded-xl px-3 py-2 pointer-events-none">
           <span className="text-[10px] text-slate-400 font-mono-code block">BEAM TARGET:</span>
           <span className="text-xs font-orbitron font-bold text-cyan-300 block">
-            {selectedSat.name}
+            {selectedSat?.name ?? 'ACQUIRING LIVE TLE…'}
           </span>
           <span className="text-[10px] text-emerald-400 font-mono-code">
-            LAT: {selectedSat.currentLat}° | LON: {selectedSat.currentLon}°
+            LAT: {selectedSat?.currentLat ?? '—'}° | LON: {selectedSat?.currentLon ?? '—'}°
           </span>
         </div>
       </div>
@@ -661,27 +505,27 @@ export const D3SatelliteGlobe: React.FC<D3SatelliteGlobeProps> = ({
       <div className="p-4 rounded-xl bg-slate-950/80 border border-slate-800 grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-3 text-xs font-mono-code">
         <div className="p-2.5 rounded-lg bg-slate-900/80 border border-slate-800">
           <span className="text-[10px] text-slate-400 block font-chakra">NORAD Catalog</span>
-          <span className="text-white font-bold">{selectedSat.noradId}</span>
+          <span className="text-white font-bold">{selectedSat?.noradId ?? '—'}</span>
         </div>
         <div className="p-2.5 rounded-lg bg-slate-900/80 border border-slate-800">
           <span className="text-[10px] text-slate-400 block font-chakra">Orbital Altitude</span>
-          <span className="text-cyan-300 font-bold">{selectedSat.altitudeKm} km</span>
+          <span className="text-cyan-300 font-bold">{selectedSat ? `${selectedSat.altitudeKm} km` : '—'}</span>
         </div>
         <div className="p-2.5 rounded-lg bg-slate-900/80 border border-slate-800">
           <span className="text-[10px] text-slate-400 block font-chakra">Orbital Velocity</span>
-          <span className="text-indigo-300 font-bold">{selectedSat.velocityKmS} km/s</span>
+          <span className="text-indigo-300 font-bold">{selectedSat ? `${selectedSat.velocityKmS} km/s` : '—'}</span>
         </div>
         <div className="p-2.5 rounded-lg bg-slate-900/80 border border-slate-800">
           <span className="text-[10px] text-slate-400 block font-chakra">Inclination</span>
-          <span className="text-amber-300 font-bold">{selectedSat.inclinationDeg}°</span>
+          <span className="text-amber-300 font-bold">{selectedSat ? `${selectedSat.inclinationDeg}°` : '—'}</span>
         </div>
         <div className="p-2.5 rounded-lg bg-slate-900/80 border border-slate-800">
           <span className="text-[10px] text-slate-400 block font-chakra">Carrier SNR</span>
-          <span className="text-emerald-300 font-bold">{selectedSat.snrDb} dB</span>
+          <span className="text-emerald-300 font-bold">{selectedSat ? `${selectedSat.snrDb} dB` : '—'}</span>
         </div>
         <div className="p-2.5 rounded-lg bg-slate-900/80 border border-slate-800">
           <span className="text-[10px] text-slate-400 block font-chakra">Beam Footprint</span>
-          <span className="text-sky-300 font-bold">{selectedSat.footprintRadiusKm} km</span>
+          <span className="text-sky-300 font-bold">{selectedSat ? `${selectedSat.footprintRadiusKm} km` : '—'}</span>
         </div>
       </div>
     </div>

@@ -2,10 +2,14 @@ import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
 import {installOfflineBackend} from './lib/offlineBackend';
+import {startRealSatelliteEngine} from './lib/realSatellites';
 
 // Tier 0: Offline Sovereign Backend — intercepts all /api/* requests and
 // serves them entirely in-browser. Zero API keys, zero external services.
 installOfflineBackend();
+
+// Tier 0.5: LIVE satellite engine — real NORAD TLEs + SGP4 + NOAA space weather (keyless).
+startRealSatelliteEngine();
 
 // Tier 1: Maps JavaScript API & Map Loading Level Quota Defense
 (window as unknown as { gm_authFailure?: () => void }).gm_authFailure = () => {

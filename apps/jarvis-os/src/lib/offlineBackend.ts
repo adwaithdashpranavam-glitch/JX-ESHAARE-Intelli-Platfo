@@ -207,37 +207,37 @@ function buildDevices(): OfflineDevice[] {
 }
 
 // ---------------------------------------------------------------------------
-// Satellite — Keplerian LEO ephemeris (pure math, ported from the server)
+// Satellite — LIVE telemetry from real NORAD elements (SGP4). Never fabricated.
 // ---------------------------------------------------------------------------
+import { realTelemetry, nextPasses } from './realSatellites';
+
 let satelliteMode: 'auto-failover' | 'forced-satellite' | 'terrestrial-primary' = 'auto-failover';
 const satelliteHistory: Json[] = [];
 
-function computeSatelliteTelemetry() {
-  const now = Date.now() / 1000;
-  const orbitPeriodSec = 5736; // 95.6 min Starlink orbital period
-  const meanAnomaly = ((now % orbitPeriodSec) / orbitPeriodSec) * 2 * Math.PI;
-  const inclination = 53.2 * (Math.PI / 180);
-  const lat = (Math.asin(Math.sin(inclination) * Math.sin(meanAnomaly)) * 180) / Math.PI;
-  const lon = (((meanAnomaly * 180) / Math.PI - (now * 0.00416 * 360) / 86400) % 360) - 180;
-  const altitudeKm = 550.4;
-  const velocityKmS = Number(Math.sqrt(398600 / (6371 + altitudeKm)).toFixed(2));
-  const dopplerShiftKhz = Number((28.5 * 1000 * (velocityKmS / 300000) * Math.cos(meanAnomaly)).toFixed(2));
+function computeSatelliteTelemetry(): Json {
+  const live = realTelemetry();
+  if (live) {
+    return { ...live, satelliteMode };
+  }
+  // While the TLE feed is connecting: honest zeros, never invented numbers.
   return {
     satelliteMode,
-    activeLink: satelliteMode === 'terrestrial-primary' ? 'Direct Terrestrial Fiber' : 'Starlink Gen-3 Direct (3GPP Rel-18 NTN)',
-    constellation: 'Starlink Shell 4 + AST BlueBird LEO Mesh',
-    satellitesInView: 8,
-    snrDb: jitter(16.8, 1.4, 5000),
-    dopplerShiftKhz,
-    velocityKmS,
-    uplinkBandwidthMbps: jitter(48.5, 3, 10000),
-    downlinkBandwidthMbps: jitter(220.0, 12, 10000),
-    orbitalLatitude: Number(lat.toFixed(4)),
-    orbitalLongitude: Number(lon.toFixed(4)),
-    orbitAltitudeKm: altitudeKm,
-    packetLoss: 0.001,
-    latencyMs: Math.max(18, Math.round(22 + Math.sin(now * 0.05) * 4)),
+    activeLink: 'ACQUIRING LIVE NORAD TLE FEED…',
+    constellation: 'Live NORAD catalog via tle.ivanstanojevic.me (keyless)',
+    satellitesInView: 0,
+    snrDb: 0,
+    dopplerShiftKhz: 0,
+    velocityKmS: 0,
+    uplinkBandwidthMbps: 0,
+    downlinkBandwidthMbps: 0,
+    orbitalLatitude: 0,
+    orbitalLongitude: 0,
+    orbitAltitudeKm: 0,
+    packetLoss: 0,
+    latencyMs: 0,
     offlinePacketsQueued: 0,
+    kpIndex: null,
+    dataSource: 'CONNECTING…',
   };
 }
 
@@ -646,7 +646,10 @@ async function handleApi(pathname: string, search: URLSearchParams, req: Request
     if (['auto-failover', 'forced-satellite', 'terrestrial-primary'].includes(mode)) satelliteMode = mode as typeof satelliteMode;
     return json({ success: true, telemetry: computeSatelliteTelemetry() });
   }
-  if (route === 'POST /api/satellite/starttrack-simulation') return json({ success: true, simulation: 'started', passesNextHour: 4, engine: 'local-keplerian' });
+  if (route === 'POST /api/satellite/starttrack-simulation') {
+    const passes = nextPasses(25.2048, 55.2708, 6); // real SGP4 pass prediction over the master node
+    return json({ success: true, simulation: 'live-track', engine: 'sgp4-live-norad-tle', passesNextHour: passes.length, passes });
+  }
   if (route === 'POST /api/satellite/icinga2-node-setup') return json({ success: true, nodes: buildDevices().map((d) => ({ id: d.id, host: d.ipAddress, status: 'UP' })) });
   if (route === 'GET /api/satellite/wireless-mesh-catalog') return json({ success: true, catalog: [{ band: 'Ka-band 28.5 GHz', use: 'NTN uplink' }, { band: 'Ku-band 12 GHz', use: 'NTN downlink' }, { band: 'BLE 5.4 2.4 GHz', use: 'wearable mesh' }, { band: 'Wi-Fi 7 6 GHz', use: 'LAN backbone' }] });
   if (route === 'GET /api/satellite/mars-realestate' || route === 'POST /api/satellite/mars-realestate') return json({ success: true, parcels: [], note: 'Off-world registry link idle — local simulation only.' });

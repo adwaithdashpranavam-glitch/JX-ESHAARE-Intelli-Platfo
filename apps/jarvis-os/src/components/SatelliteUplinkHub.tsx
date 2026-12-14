@@ -145,10 +145,10 @@ export const SatelliteUplinkHub: React.FC<SatelliteUplinkHubProps> = ({
       });
     }
 
-    // 2. Measure actual HTTP round-trip latency & jitter against /api/satellite
+    // 2. Measure a REAL HTTPS round-trip against the live NORAD TLE service (keyless, no fakes)
     const t0 = performance.now();
     try {
-      const res = await fetch('/api/satellite', { cache: 'no-store' });
+      const res = await fetch('https://tle.ivanstanojevic.me/api/tle/25544', { cache: 'no-store' });
       const t1 = performance.now();
       if (res.ok) {
         const rtt = Math.max(1, Math.round(t1 - t0));

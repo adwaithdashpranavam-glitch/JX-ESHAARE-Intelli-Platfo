@@ -15,6 +15,7 @@ import {
   Layers
 } from 'lucide-react';
 import { jarvisAudio } from '../utils/audioSynthesizer';
+import { subscribeRealSatellites, probeTleRtt } from '../lib/realSatellites';
 
 export interface MeshSatellite {
   id: string;
@@ -45,100 +46,6 @@ const DEFAULT_GROUND_STATIONS: GroundStation[] = [
   { id: 'frankfurt-relay', name: 'Frankfurt Direct Mesh Gateway', lat: 50.1109, lon: 8.6821, isPrimaryMaster: false },
   { id: 'tokyo-teleport', name: 'Tokyo LEO Gateway', lat: 35.6762, lon: 139.6503, isPrimaryMaster: false },
   { id: 'sf-node', name: 'San Francisco Tech Link', lat: 37.7749, lon: -122.4194, isPrimaryMaster: false }
-];
-
-const INITIAL_SATELLITES: MeshSatellite[] = [
-  {
-    id: 'sat-sl-418',
-    name: 'Starlink V3 SV-418',
-    constellation: 'Starlink',
-    noradId: 58219,
-    lat: 28.4,
-    lon: 51.2,
-    altKm: 550,
-    frequencyBand: 'Ka-Band',
-    islHops: 0,
-    status: 'OPTIMAL_BEAM',
-    baseBandwidthMbps: 240
-  },
-  {
-    id: 'sat-sl-422',
-    name: 'Starlink V3 SV-422',
-    constellation: 'Starlink',
-    noradId: 58223,
-    lat: 34.6,
-    lon: 63.8,
-    altKm: 552,
-    frequencyBand: 'Ka-Band',
-    islHops: 1,
-    status: 'ACTIVE_RELAY',
-    baseBandwidthMbps: 195
-  },
-  {
-    id: 'sat-sl-405',
-    name: 'Starlink V3 SV-405',
-    constellation: 'Starlink',
-    noradId: 58190,
-    lat: 18.2,
-    lon: 46.5,
-    altKm: 548,
-    frequencyBand: 'Ka-Band',
-    islHops: 1,
-    status: 'ACTIVE_RELAY',
-    baseBandwidthMbps: 180
-  },
-  {
-    id: 'sat-ast-bb1',
-    name: 'AST SpaceMobile BlueBird-1',
-    constellation: 'AST-SpaceMobile',
-    noradId: 61045,
-    lat: 24.8,
-    lon: 58.6,
-    altKm: 520,
-    frequencyBand: '3GPP-NTN Sub-6',
-    islHops: 0,
-    status: 'OPTIMAL_BEAM',
-    baseBandwidthMbps: 85
-  },
-  {
-    id: 'sat-oneweb-88',
-    name: 'OneWeb Pol-088',
-    constellation: 'OneWeb',
-    noradId: 47912,
-    lat: 44.5,
-    lon: 42.1,
-    altKm: 1200,
-    frequencyBand: 'Ku-Band',
-    islHops: 2,
-    status: 'TRACKING',
-    baseBandwidthMbps: 110
-  },
-  {
-    id: 'sat-o3b-mp7',
-    name: 'O3b mPOWER-07',
-    constellation: 'O3b-mPOWER',
-    noradId: 54890,
-    lat: 12.0,
-    lon: 72.0,
-    altKm: 8000,
-    frequencyBand: 'Ka-Band',
-    islHops: 0,
-    status: 'ACTIVE_RELAY',
-    baseBandwidthMbps: 650
-  },
-  {
-    id: 'sat-iridium-124',
-    name: 'Iridium NEXT-124',
-    constellation: 'Iridium-NEXT',
-    noradId: 43180,
-    lat: 62.0,
-    lon: 32.0,
-    altKm: 780,
-    frequencyBand: 'L-Band',
-    islHops: 3,
-    status: 'POLAR_STANDBY',
-    baseBandwidthMbps: 22
-  }
 ];
 
 // Physical Constants for Speed-of-Light & Atmospheric Propagation
@@ -197,19 +104,19 @@ function calculateLinkMetrics(groundLat: number, groundLon: number, sat: MeshSat
 export const GlobalSatelliteMesh: React.FC = () => {
   const svgRef = useRef<SVGSVGElement>(null);
   const [selectedGroundStation, setSelectedGroundStation] = useState<GroundStation>(DEFAULT_GROUND_STATIONS[0]);
-  const [activeSatellites, setActiveSatellites] = useState<MeshSatellite[]>(INITIAL_SATELLITES);
-  const [selectedSatelliteId, setSelectedSatelliteId] = useState<string>('sat-sl-418');
+  const [activeSatellites, setActiveSatellites] = useState<MeshSatellite[]>([]);
+  const [selectedSatelliteId, setSelectedSatelliteId] = useState<string>('');
   const [isLiveTelemetryPinging, setIsLiveTelemetryPinging] = useState(false);
-  const [pingHistory, setPingHistory] = useState<number[]>([21, 23, 20, 22, 21, 24, 22, 21, 23, 22, 21]);
+  const [pingHistory, setPingHistory] = useState<number[]>([]);
   const [userGpsStatus, setUserGpsStatus] = useState<'IDLE' | 'LOCATING' | 'SUCCESS' | 'ERROR'>('IDLE');
 
   // Selected Satellite object & calculated link telemetry
   const selectedSat = useMemo(() => {
-    return activeSatellites.find(s => s.id === selectedSatelliteId) || activeSatellites[0];
+    return activeSatellites.find(s => s.id === selectedSatelliteId) || activeSatellites[0] || null;
   }, [activeSatellites, selectedSatelliteId]);
 
   const activeLinkTelemetry = useMemo(() => {
-    return calculateLinkMetrics(selectedGroundStation.lat, selectedGroundStation.lon, selectedSat);
+    return selectedSat ? calculateLinkMetrics(selectedGroundStation.lat, selectedGroundStation.lon, selectedSat) : null;
   }, [selectedGroundStation, selectedSat]);
 
   // Request real browser geolocation if Master Leo chooses
@@ -244,42 +151,24 @@ export const GlobalSatelliteMesh: React.FC = () => {
     );
   };
 
-  // Perform live orbital ping burst measured against /api/satellite
+  // Perform a REAL latency probe against the live NORAD TLE service (measured, not simulated)
   const executePingBurst = useCallback(async () => {
     setIsLiveTelemetryPinging(true);
     jarvisAudio.playSound('beep');
 
-    const t0 = performance.now();
-    try {
-      await fetch('/api/satellite', { cache: 'no-store' });
-    } catch {
-      // ignore offline
+    const rtt = await probeTleRtt();
+    if (rtt !== null) {
+      setPingHistory(prev => [...prev.slice(-19), rtt]);
     }
-    const measuredHttpDelta = Math.min(4, Math.max(0.1, (performance.now() - t0) * 0.1));
-    const current = calculateLinkMetrics(selectedGroundStation.lat, selectedGroundStation.lon, selectedSat);
-    const newSample = Math.max(8, Number((current.totalRttMs + measuredHttpDelta).toFixed(1)));
-    setPingHistory(prev => [...prev.slice(-19), newSample]);
     setIsLiveTelemetryPinging(false);
     jarvisAudio.playSound('blip');
-  }, [selectedGroundStation, selectedSat]);
+  }, []);
 
-  // Periodic orbital flight progression simulation
+  // LIVE mesh: positions stream from real SGP4 propagation of NORAD elements (1 s cadence)
   useEffect(() => {
-    const timer = setInterval(() => {
-      setActiveSatellites(prev => prev.map(sat => {
-        // Satellites in LEO orbit west-to-east at approx ~7.5 km/s
-        let nextLon = sat.lon + 0.15;
-        if (nextLon > 180) nextLon = -180;
-        let nextLat = sat.lat + (Math.sin(Date.now() / 40000 + sat.noradId) * 0.04);
-        return {
-          ...sat,
-          lon: Number(nextLon.toFixed(2)),
-          lat: Number(nextLat.toFixed(2))
-        };
-      }));
-    }, 3000);
-
-    return () => clearInterval(timer);
+    return subscribeRealSatellites((snap) => {
+      if (snap.mesh.length) setActiveSatellites(snap.mesh);
+    });
   }, []);
 
   // Main D3 Projection & Render Loop
@@ -706,11 +595,11 @@ export const GlobalSatelliteMesh: React.FC = () => {
                 </span>
                 <h4 className="text-sm font-semibold text-white flex items-center gap-2 mt-0.5">
                   <Satellite className="w-4 h-4 text-sky-400" />
-                  <span>{selectedSat.name}</span>
+                  <span>{selectedSat?.name ?? 'ACQUIRING LIVE TLE…'}</span>
                 </h4>
               </div>
               <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-sky-950/60 border border-sky-500/30 text-sky-300">
-                NORAD {selectedSat.noradId}
+                NORAD {selectedSat?.noradId ?? '—'}
               </span>
             </div>
 
@@ -722,14 +611,14 @@ export const GlobalSatelliteMesh: React.FC = () => {
                 </span>
                 <div className="flex items-baseline gap-1.5 mt-0.5">
                   <span className="text-2xl font-bold font-mono text-white">
-                    {activeLinkTelemetry.totalRttMs}
+                    {activeLinkTelemetry?.totalRttMs ?? '—'}
                   </span>
                   <span className="text-xs text-neutral-400 font-mono">ms</span>
                 </div>
               </div>
               <div className="text-right">
                 <span className="text-[10px] text-emerald-400 font-mono block">
-                  Jitter ±{activeLinkTelemetry.jitterMs}ms
+                  Jitter ±{activeLinkTelemetry?.jitterMs ?? '—'}ms
                 </span>
                 <span className="text-[10px] text-neutral-400 font-mono">
                   Loss: 0.00%
@@ -746,35 +635,35 @@ export const GlobalSatelliteMesh: React.FC = () => {
               <div className="p-2.5 rounded-lg bg-black/30 border border-white/[0.05] flex items-center justify-between text-xs">
                 <span className="text-neutral-400">Slant Range Distance</span>
                 <span className="font-mono text-neutral-200 font-medium">
-                  {activeLinkTelemetry.slantRangeKm} km
+                  {activeLinkTelemetry?.slantRangeKm ?? '—'} km
                 </span>
               </div>
 
               <div className="p-2.5 rounded-lg bg-black/30 border border-white/[0.05] flex items-center justify-between text-xs">
                 <span className="text-neutral-400">Speed-of-Light Transit</span>
                 <span className="font-mono text-sky-400 font-medium">
-                  {activeLinkTelemetry.oneWayPropDelayMs} ms (x2 RTT)
+                  {activeLinkTelemetry?.oneWayPropDelayMs ?? '—'} ms (x2 RTT)
                 </span>
               </div>
 
               <div className="p-2.5 rounded-lg bg-black/30 border border-white/[0.05] flex items-center justify-between text-xs">
                 <span className="text-neutral-400">Ionospheric Group Delay</span>
                 <span className="font-mono text-amber-400 font-medium">
-                  +{activeLinkTelemetry.ionoDelayMs} ms
+                  +{activeLinkTelemetry?.ionoDelayMs ?? '—'} ms
                 </span>
               </div>
 
               <div className="p-2.5 rounded-lg bg-black/30 border border-white/[0.05] flex items-center justify-between text-xs">
                 <span className="text-neutral-400">Inter-Satellite Laser Hops</span>
                 <span className="font-mono text-neutral-200 font-medium">
-                  {selectedSat.islHops} hops ({activeLinkTelemetry.laserHopsDelayMs} ms)
+                  {selectedSat?.islHops ?? 0} hops ({activeLinkTelemetry?.laserHopsDelayMs ?? '—'} ms)
                 </span>
               </div>
 
               <div className="p-2.5 rounded-lg bg-black/30 border border-white/[0.05] flex items-center justify-between text-xs">
                 <span className="text-neutral-400">Constellation Protocol</span>
                 <span className="font-mono text-emerald-400 font-medium">
-                  {selectedSat.frequencyBand}
+                  {selectedSat?.frequencyBand ?? '—'}
                 </span>
               </div>
             </div>

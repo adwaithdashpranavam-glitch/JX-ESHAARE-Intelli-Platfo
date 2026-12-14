@@ -92,18 +92,18 @@ export default function App() {
   const [devices, setDevices] = useState<DeviceNode[]>([]);
   const [satelliteTelemetry, setSatelliteTelemetry] = useState<SatelliteTelemetry>({
     satelliteMode: 'auto-failover',
-    activeLink: 'Starlink Gen-3 Direct',
-    constellation: 'Starlink Shell 4 + 3GPP Non-Terrestrial LEO Direct',
-    satellitesInView: 8,
-    snrDb: 16.4,
-    dopplerShiftKhz: -4.8,
-    uplinkBandwidthMbps: 48.5,
-    downlinkBandwidthMbps: 220.0,
-    orbitalLatitude: 37.7749,
-    orbitalLongitude: -122.4194,
-    orbitAltitudeKm: 552.4,
-    packetLoss: 0.02,
-    latencyMs: 24,
+    activeLink: 'ACQUIRING LIVE NORAD TLE FEED…',
+    constellation: 'Live NORAD catalog (keyless)',
+    satellitesInView: 0,
+    snrDb: 0,
+    dopplerShiftKhz: 0,
+    uplinkBandwidthMbps: 0,
+    downlinkBandwidthMbps: 0,
+    orbitalLatitude: 0,
+    orbitalLongitude: 0,
+    orbitAltitudeKm: 0,
+    packetLoss: 0,
+    latencyMs: 0,
     offlinePacketsQueued: 0
   });
 

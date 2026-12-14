@@ -1,0 +1,444 @@
+@import "tailwindcss";
+
+/* JARVIS GPU-Style Dark Glassmorphic Theme */
+
+:root {
+  /* Deep Background Layers */
+  --bg-deep-1: #030306;
+  --bg-deep-2: #0A0B10;
+  --bg-deep-3: #0E111C;
+  --bg-deep-4: #131638;
+  
+  /* Glass Surfaces */
+  --glass-bg: rgba(14, 17, 28, 0.72);
+  --glass-bg-hover: rgba(20, 24, 40, 0.8);
+  --glass-border: rgba(255, 255, 255, 0.15);
+  --glass-border-hover: rgba(255, 255, 255, 0.25);
+  
+  /* Text Colors */
+  --text-primary: #FFFFFF;
+  --text-secondary: rgba(240, 244, 255, 0.72);
+  --text-muted: rgba(240, 244, 255, 0.46);
+  --text-disabled: rgba(240, 244, 255, 0.2);
+  
+  /* Core System Colors */
+  --color-jarvis-core: #38BDF8;
+  --color-planner: #5E2BFF;
+  --color-agents: #8B5CF6;
+  --color-mcp: #22D3EE;
+  --color-api: #0EA5E9;
+  --color-workflow: #F59E0B;
+  --color-approval: #EAB308;
+  --color-healthy: #22C55E;
+  --color-error: #EF4444;
+  
+  /* Accent Gradients */
+  --gradient-purple-pink: linear-gradient(135deg, #5E2BFF, #FF9EC7);
+  --gradient-blue-cyan: linear-gradient(135deg, #131638, #67E8F9);
+  --gradient-cyan-blue: linear-gradient(135deg, #38BDF8, #0EA5E9);
+  
+  /* Glow Effects */
+  --glow-idle: 0 0 20px rgba(56, 189, 248, 0.1);
+  --glow-hover: 0 0 30px rgba(56, 189, 248, 0.3);
+  --glow-selected: 0 0 40px rgba(56, 189, 248, 0.5);
+  --glow-running: 0 0 50px rgba(56, 189, 248, 0.6);
+  --glow-error: 0 0 40px rgba(239, 68, 68, 0.5);
+  
+  /* Shadows */
+  --shadow-ambient: 0 4px 24px rgba(0, 0, 0, 0.4);
+  --shadow-elevated: 0 8px 32px rgba(0, 0, 0, 0.6);
+  --shadow-glow: 0 0 60px rgba(56, 189, 248, 0.2);
+  
+  /* Motion */
+  --motion-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --motion-smooth: cubic-bezier(0.4, 0, 0.2, 1);
+  --duration-fast: 150ms;
+  --duration-normal: 250ms;
+  --duration-slow: 400ms;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html, body, #root {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif;
+  color: var(--text-primary);
+  background: var(--bg-deep-1);
+}
+
+/* Main Background with Radial Gradient */
+body {
+  background: radial-gradient(circle at 50% 42%, var(--bg-deep-2) 0%, var(--bg-deep-1) 52%, #000000 100%);
+}
+
+/* Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+/* Glassmorphic Base */
+.glass {
+  background: linear-gradient(135deg, rgba(255,255,255,0.10), rgba(255,255,255,0.025)), var(--glass-bg);
+  backdrop-filter: blur(24px) saturate(180%);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--shadow-ambient);
+}
+
+.glass-hover:hover {
+  background: linear-gradient(135deg, rgba(255,255,255,0.15), rgba(255,255,255,0.05)), var(--glass-bg-hover);
+  border-color: var(--glass-border-hover);
+  box-shadow: var(--shadow-elevated);
+}
+
+/* Node Card - 3D Glass Object */
+.node-card {
+  background: linear-gradient(135deg, rgba(255,255,255,0.08), rgba(255,255,255,0.02)), var(--glass-bg);
+  backdrop-filter: blur(24px) saturate(180%);
+  border: 1px solid var(--glass-border);
+  border-radius: 16px;
+  box-shadow: 
+    var(--shadow-ambient),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  transition: all var(--duration-normal) var(--motion-spring);
+  cursor: grab;
+  position: relative;
+  overflow: hidden;
+}
+
+/* Node Inner Glow */
+.node-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 16px;
+  background: radial-gradient(circle at 50% 0%, rgba(56, 189, 248, 0.15), transparent 70%);
+  opacity: 0;
+  transition: opacity var(--duration-normal) var(--motion-smooth);
+  pointer-events: none;
+}
+
+/* Node Hover State */
+.node-card:hover {
+  transform: translateY(-4px) scale(1.02);
+  border-color: var(--glass-border-hover);
+  box-shadow: 
+    var(--shadow-elevated),
+    var(--glow-hover),
+    inset 0 1px 0 rgba(255, 255, 255, 0.15);
+}
+
+.node-card:hover::before {
+  opacity: 1;
+}
+
+/* Node Selected State */
+.node-card.selected {
+  border-color: var(--color-jarvis-core);
+  box-shadow: 
+    var(--shadow-elevated),
+    var(--glow-selected),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  animation: breathing-glow 3s ease-in-out infinite;
+}
+
+.node-card.selected::before {
+  opacity: 1;
+  background: radial-gradient(circle at 50% 0%, rgba(56, 189, 248, 0.3), transparent 70%);
+}
+
+/* Node Running State */
+.node-card.running {
+  animation: running-pulse 2s ease-in-out infinite;
+}
+
+/* Node Error State */
+.node-card.error {
+  border-color: var(--color-error);
+  box-shadow: 
+    var(--shadow-elevated),
+    var(--glow-error);
+  animation: error-shake 0.5s ease-in-out;
+}
+
+/* Node Dragging State */
+.node-card.dragging {
+  cursor: grabbing;
+  transform: translateY(-8px) scale(1.05);
+  box-shadow: 
+    var(--shadow-elevated),
+    var(--glow-running);
+  z-index: 100;
+}
+
+/* Connection Lines */
+.connection-line {
+  stroke-width: 2;
+  fill: none;
+  transition: all var(--duration-fast) var(--motion-smooth);
+  filter: drop-shadow(0 0 4px rgba(56, 189, 248, 0.3));
+}
+
+.connection-line:hover {
+  stroke-width: 3;
+  filter: drop-shadow(0 0 8px rgba(56, 189, 248, 0.5));
+}
+
+.connection-line.active {
+  stroke-width: 2.5;
+  filter: drop-shadow(0 0 12px rgba(56, 189, 248, 0.6));
+}
+
+.connection-line.selected {
+  stroke-width: 3;
+  filter: drop-shadow(0 0 16px rgba(56, 189, 248, 0.8));
+}
+
+/* Data Flow Animation */
+@keyframes data-flow {
+  0% {
+    stroke-dashoffset: 20;
+    opacity: 0.6;
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0.6;
+  }
+}
+
+.data-flow {
+  stroke-dasharray: 8 4;
+  animation: data-flow 1.5s linear infinite;
+}
+
+/* Breathing Glow Animation */
+@keyframes breathing-glow {
+  0%, 100% {
+    box-shadow: 
+      var(--shadow-elevated),
+      0 0 40px rgba(56, 189, 248, 0.4),
+      inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  }
+  50% {
+    box-shadow: 
+      var(--shadow-elevated),
+      0 0 60px rgba(56, 189, 248, 0.6),
+      inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  }
+}
+
+/* Running Pulse Animation */
+@keyframes running-pulse {
+  0%, 100% {
+    box-shadow: 
+      var(--shadow-elevated),
+      0 0 40px rgba(56, 189, 248, 0.5),
+      inset 0 1px 0 rgba(255, 255, 255, 0.15);
+  }
+  50% {
+    box-shadow: 
+      var(--shadow-elevated),
+      0 0 70px rgba(56, 189, 248, 0.8),
+      inset 0 1px 0 rgba(255, 255, 255, 0.15);
+  }
+}
+
+/* Error Shake Animation */
+@keyframes error-shake {
+  0%, 100% { transform: translateX(0); }
+  10%, 30%, 50%, 70%, 90% { transform: translateX(-2px); }
+  20%, 40%, 60%, 80% { transform: translateX(2px); }
+}
+
+/* Status Dots */
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  position: relative;
+}
+
+.status-dot::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: 50%;
+  background: inherit;
+  opacity: 0.3;
+  animation: status-pulse 2s ease-in-out infinite;
+}
+
+@keyframes status-pulse {
+  0%, 100% { transform: scale(1); opacity: 0.3; }
+  50% { transform: scale(1.5); opacity: 0; }
+}
+
+.status-dot.online { background: var(--color-healthy); }
+.status-dot.processing { background: var(--color-jarvis-core); }
+.status-dot.waiting { background: var(--color-approval); }
+.status-dot.error { background: var(--color-error); }
+.status-dot.offline { background: var(--text-disabled); }
+
+/* Inspector Panel */
+.inspector-panel {
+  background: linear-gradient(135deg, rgba(255,255,255,0.08), rgba(255,255,255,0.02)), var(--glass-bg);
+  backdrop-filter: blur(24px) saturate(180%);
+  border-left: 1px solid var(--glass-border);
+  box-shadow: var(--shadow-elevated);
+}
+
+/* Canvas Toolbar */
+.canvas-toolbar {
+  background: linear-gradient(135deg, rgba(255,255,255,0.10), rgba(255,255,255,0.025)), var(--glass-bg);
+  backdrop-filter: blur(24px) saturate(180%);
+  border: 1px solid var(--glass-border);
+  border-radius: 12px;
+  box-shadow: var(--shadow-ambient);
+}
+
+/* Buttons */
+.btn-glass {
+  background: linear-gradient(135deg, rgba(255,255,255,0.08), rgba(255,255,255,0.02)), var(--glass-bg);
+  backdrop-filter: blur(24px) saturate(180%);
+  border: 1px solid var(--glass-border);
+  border-radius: 8px;
+  transition: all var(--duration-fast) var(--motion-smooth);
+  cursor: pointer;
+}
+
+.btn-glass:hover {
+  background: linear-gradient(135deg, rgba(255,255,255,0.12), rgba(255,255,255,0.04)), var(--glass-bg-hover);
+  border-color: var(--glass-border-hover);
+  filter: brightness(1.1);
+}
+
+.btn-glass:active {
+  transform: scale(0.97);
+}
+
+.btn-glass.active {
+  background: var(--gradient-cyan-blue);
+  border-color: var(--color-jarvis-core);
+  box-shadow: 0 0 20px rgba(56, 189, 248, 0.4);
+}
+
+/* Command Bar */
+.command-bar {
+  background: linear-gradient(135deg, rgba(255,255,255,0.10), rgba(255,255,255,0.025)), var(--glass-bg);
+  backdrop-filter: blur(24px) saturate(180%);
+  border: 1px solid var(--glass-border);
+  border-radius: 16px;
+  box-shadow: var(--shadow-elevated);
+}
+
+/* Mini Map */
+.mini-map {
+  background: linear-gradient(135deg, rgba(255,255,255,0.08), rgba(255,255,255,0.02)), var(--glass-bg);
+  backdrop-filter: blur(24px) saturate(180%);
+  border: 1px solid var(--glass-border);
+  border-radius: 12px;
+  box-shadow: var(--shadow-ambient);
+}
+
+/* Grid Background */
+.canvas-grid {
+  background-image: 
+    linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+/* Ambient Background Animation */
+@keyframes ambient-breathe {
+  0%, 100% { opacity: 0.3; }
+  50% { opacity: 0.5; }
+}
+
+.ambient-bg {
+  animation: ambient-breathe 8s ease-in-out infinite;
+}
+
+/* Focus Mode */
+.focus-mode .node-card:not(.focused) {
+  opacity: 0.2;
+  filter: blur(2px);
+}
+
+.focus-mode .connection-line:not(.focused) {
+  opacity: 0.1;
+}
+
+/* Execution Mode */
+.execution-mode .node-card:not(.active) {
+  opacity: 0.3;
+}
+
+.execution-mode .connection-line:not(.active) {
+  opacity: 0.15;
+}
+
+/* Health Mode */
+.health-mode .node-card.healthy {
+  border-color: var(--color-healthy);
+  box-shadow: 0 0 30px rgba(34, 197, 94, 0.3);
+}
+
+.health-mode .node-card.degraded {
+  border-color: var(--color-approval);
+  box-shadow: 0 0 30px rgba(234, 179, 8, 0.3);
+}
+
+.health-mode .node-card.error {
+  border-color: var(--color-error);
+  box-shadow: 0 0 30px rgba(239, 68, 68, 0.3);
+}
+
+/* Accessibility */
+button:focus-visible,
+.node-card:focus-visible {
+  outline: 2px solid var(--color-jarvis-core);
+  outline-offset: 2px;
+}
+
+/* Responsive */
+@media (max-width: 1024px) {
+  .inspector-panel {
+    position: fixed;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    width: 320px;
+    z-index: 50;
+  }
+}
+
+/* Performance - Reduce Motion */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -8,7 +8,20 @@ Isolated cloud engineering environment. Supports architecture validation, secure
 automated testing, travel and visa workflows, CRM, supplier integrations, and client portals.
 **No production changes without explicit approval.**
 
+**All JARVAS web apps now live in this single repository.** `apps/jarvas-core` is the public
+JARVAS agent SPA and `apps/jarvis-os` is the JARVIS-OS applet — both build from this repo alone
+and deploy to GitHub Pages with **zero paid services and zero API keys**.
+
 ## Repository layout
+
+### Live web apps (`apps/`)
+
+| Directory | Description |
+|---|---|
+| [`apps/jarvas-core/`](apps/jarvas-core/) | JARVAS core SPA — "Circuit Board AI Agent Connect" (React, react-router, framer-motion, recharts). Root app of the site. |
+| [`apps/jarvis-os/`](apps/jarvis-os/) | JARVIS-OS applet — 7-device ecosystem dashboard (React + three.js + d3) running fully offline in-browser: fetch-layer offline backend, local JARVIS deduction engine, Open-Meteo keyless weather, browser-derived power telemetry. Served under `/jarvis-os/`. |
+
+### Modules
 
 | Directory | Description |
 |---|---|
@@ -20,6 +33,27 @@ automated testing, travel and visa workflows, CRM, supplier integrations, and cl
 | [`vfs-appointment-bot/`](vfs-appointment-bot/) | make-appointment-vfsglobal — Selenium bot for visa.vfsglobal.com (Turkey). Reads applicant records from `kayitlar/*.txt`; plays `uyari.wav` on slot detection. |
 | [`supertonic-tts-examples/`](supertonic-tts-examples/) | Supertonic 3 TTS ONNX Runtime examples: C++ (`cpp/`), C# (`csharp/`), and Flutter (`flutter/`). |
 | [`security-pocs/crushftp-cve-2024-4040/`](security-pocs/crushftp-cve-2024-4040/) | Public PoC for CVE-2024-4040 (CrushFTP SSTI). **For authorized security testing and defensive validation only.** |
+
+## Build & deploy (single repo, single command)
+
+The live site is GitHub Pages on the `gh-pages` branch, built entirely from this repository.
+No Vercel, no paid hosting, no API keys.
+
+```bash
+# Combined production build (installs deps, builds core + jarvis-os into dist/)
+npm run build
+
+# GitHub Pages build (correct base paths + SPA fallback)
+JX_BASE=/JX-ESHAARE-Intelli-Platfo/ JARVIS_OS_BASE=/JX-ESHAARE-Intelli-Platfo/jarvis-os/ npm run build
+
+# Local dev
+cd apps/jarvas-core && npm install && npm run dev
+cd apps/jarvis-os && npm install && npm run dev
+```
+
+`dist/` output: core SPA at the root, JARVIS-OS applet under `dist/jarvis-os/`, plus `404.html`
+(copies of `index.html`) for SPA fallback. Deploy = commit `dist/` contents (with a `.nojekyll`)
+to the orphan `gh-pages` branch.
 
 ## Notes
 

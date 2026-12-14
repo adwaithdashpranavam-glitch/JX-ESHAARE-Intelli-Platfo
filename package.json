@@ -1,0 +1,17 @@
+{
+  "name": "jx-eshaare-intelli-platform",
+  "version": "1.0.0",
+  "private": true,
+  "description": "JX ESHAARE Intelli Platform — unified monorepo. Single-source build for the JARVAS core SPA and the JARVIS-OS applet (GitHub Pages ready, zero API keys).",
+  "scripts": {
+    "install:core": "npm --prefix apps/jarvas-core install --no-audit --no-fund",
+    "install:jarvis-os": "npm --prefix apps/jarvis-os install --no-audit --no-fund",
+    "install:all": "npm run install:core && npm run install:jarvis-os",
+    "build:core": "npm run install:core && JX_OUT_DIR=../../dist npm --prefix apps/jarvas-core run build",
+    "build:jarvis-os": "npm run install:jarvis-os && JARVIS_OS_OUT_DIR=../../dist/jarvis-os npm --prefix apps/jarvis-os run build:embedded",
+    "build": "npm run build:core && npm run build:jarvis-os && cp dist/index.html dist/404.html",
+    "clean": "rm -rf dist apps/jarvas-core/dist apps/jarvis-os/dist",
+    "typecheck:core": "npm --prefix apps/jarvas-core run typecheck",
+    "typecheck:jarvis-os": "npm --prefix apps/jarvis-os run lint"
+  }
+}

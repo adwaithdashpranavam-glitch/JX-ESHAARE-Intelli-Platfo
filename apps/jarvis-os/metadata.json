@@ -1,0 +1,6 @@
+{
+  "name": "JARVIS-OS | Adwaith Das (Leo)",
+  "description": "Executive AI virtual assistant and unified ecosystem OS designed for Adwaith Das (Leo), featuring real-time 3D neural core, satellite mesh, biometric synchronization, and multi-device workstation hub.",
+  "requestFramePermissions": ["microphone", "geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

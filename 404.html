@@ -1,99 +1,29 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en" class="bg-[#FAF6F0]" style="background-color: #FAF6F0 !important; color: #000000 !important;">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>JARVAS — Circuit Board AI Agent Connect</title>
-    <meta name="description" content="JARVAS — unified AI agent connect platform: circuit-board command center for agents, workflows, approvals, and observability." />
-    <link
-      rel="stylesheet"
-      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"
-    />
-    <style>
-      /* 内联样式确保主题色立即生效，避免闪烁 */
-      html,
-      body {
-        margin: 0;
-        padding: 0;
-        width: 100%;
-        height: 100%;
-      }
-      html.light,
-      html.light body {
-        background-color: #ffffff !important;
-        color: #000000;
-      }
-      html.dark,
-      html.dark body {
-        background-color: #1a1a1a !important;
-        color: #ffffff;
-      }
-    </style>
-    <script>
-      // 在 React 加载前立即设置主题，避免闪烁
-      (function () {
-        const isInIframe = window.self !== window.top;
-
-        function applyThemeToDOM(theme) {
-          document.documentElement.classList.remove("light", "dark");
-          document.documentElement.classList.add(theme);
-          document.documentElement.setAttribute("data-theme", theme);
-        }
-
-        if (isInIframe) {
-          // 监听父窗口主动推送的主题消息
-          window.addEventListener("message", function (event) {
-            if (event.data && typeof event.data.theme === "string") {
-              const theme = event.data.theme;
-              if (theme === "light" || theme === "dark") {
-                applyThemeToDOM(theme);
-              }
-            }
-          });
-        } else {
-          // 非 iframe 环境，使用默认 light 主题
-          applyThemeToDOM("light");
-        }
-      })();
-    </script>
-      <script>
-      (function () {
-        if (window.self === window.top) return;
-        var reported = {};
-        window.addEventListener("error", function (event) {
-          // 资源加载失败的 error 事件没有 message，此处仅上报 JS 运行时错误
-          if (!event || !event.message) return;
-          var key =
-            event.message + "|" + (event.filename || "") + "|" + (event.lineno || 0);
-          if (reported[key]) return; // 相同错误只上报一次，避免渲染循环刷屏
-          reported[key] = true;
-          try {
-            window.parent.postMessage(
-              {
-                type: "sandbox-runtime-error",
-                payload: {
-                  message: String(event.message).slice(0, 500),
-                  filename: event.filename || "",
-                  lineno: event.lineno || 0,
-                  colno: event.colno || 0,
-                  stack:
-                    event.error && event.error.stack
-                      ? String(event.error.stack).slice(0, 2000)
-                      : ""
-                }
-              },
-              "*"
-            );
-          } catch (e) {
-            /* 上报失败不影响页面运行 */
-          }
-        });
-      })();
-    </script>
-    <script type="module" crossorigin src="/JX-ESHAARE-Intelli-Platfo/assets/index-C_C-QsEt.js"></script>
-    <link rel="stylesheet" crossorigin href="/JX-ESHAARE-Intelli-Platfo/assets/index-D0UyALPn.css">
+    <title>JARVIS-OS | Adwaith Das (Leo)</title>
+    <meta name="description" content="Executive AI virtual assistant and unified ecosystem OS designed for Adwaith Das (Leo), featuring real-time 3D neural core, satellite mesh, biometric synchronization, and multi-device workstation hub." />
+    <meta property="og:title" content="JARVIS-OS | Adwaith Das (Leo)" />
+    <meta property="og:description" content="Executive AI virtual assistant and unified ecosystem OS designed for Adwaith Das (Leo), featuring real-time 3D neural core, satellite mesh, biometric synchronization, and multi-device workstation hub." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+    <script type="module" crossorigin src="/JX-ESHAARE-Intelli-Platfo/assets/index-DUUZKbWr.js"></script>
+    <link rel="modulepreload" crossorigin href="/JX-ESHAARE-Intelli-Platfo/assets/rolldown-runtime-XKyaHtl9.js">
+    <link rel="modulepreload" crossorigin href="/JX-ESHAARE-Intelli-Platfo/assets/feature-power-BjJR02qf.js">
+    <link rel="modulepreload" crossorigin href="/JX-ESHAARE-Intelli-Platfo/assets/vendor-react-CtVGZrF2.js">
+    <link rel="modulepreload" crossorigin href="/JX-ESHAARE-Intelli-Platfo/assets/vendor-icons-10KLPfR1.js">
+    <link rel="modulepreload" crossorigin href="/JX-ESHAARE-Intelli-Platfo/assets/feature-vfs-D5tmJ1pD.js">
+    <link rel="modulepreload" crossorigin href="/JX-ESHAARE-Intelli-Platfo/assets/vendor-three-CDiTtJ9g.js">
+    <link rel="modulepreload" crossorigin href="/JX-ESHAARE-Intelli-Platfo/assets/vendor-d3-BDhFtL7g.js">
+    <link rel="modulepreload" crossorigin href="/JX-ESHAARE-Intelli-Platfo/assets/vendor-recharts-DoHgbhj9.js">
+    <link rel="stylesheet" crossorigin href="/JX-ESHAARE-Intelli-Platfo/assets/index-BQv0fRS6.css">
   </head>
-  <body>
-    <div id="root"></div>
+  <body class="bg-[#FAF6F0] text-black font-bold min-h-screen" style="background-color: #FAF6F0 !important; color: #000000 !important; font-weight: 700 !important; margin: 0; padding: 0;">
+    <div id="root" style="background-color: #FAF6F0; color: #000000; font-weight: 700; min-height: 100vh;"></div>
   </body>
 </html>

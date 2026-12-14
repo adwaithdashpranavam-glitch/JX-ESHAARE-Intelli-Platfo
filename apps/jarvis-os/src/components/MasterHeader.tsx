@@ -10,7 +10,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { JarvisHoloLogo } from './JarvisHoloLogo';
 
-export type NavTab = 'hud' | 'maps' | 'ecosystem' | 'satellite' | 'neural' | 'knowledge' | 'plugins' | 'code' | 'vfs' | 'drive';
+export type NavTab = 'hud' | 'agents' | 'maps' | 'ecosystem' | 'satellite' | 'neural' | 'knowledge' | 'plugins' | 'code' | 'vfs' | 'drive';
 
 interface MasterHeaderProps {
   activeTab: NavTab;
@@ -112,6 +112,11 @@ export const MasterHeader: React.FC<MasterHeaderProps> = ({
             active={activeTab === 'hud'}
             onClick={() => onTabChange('hud')}
             label="Assistant HUD"
+          />
+          <NavItem
+            active={activeTab === 'agents'}
+            onClick={() => onTabChange('agents')}
+            label="JARVAS Agents"
           />
           <NavItem
             active={activeTab === 'maps'}

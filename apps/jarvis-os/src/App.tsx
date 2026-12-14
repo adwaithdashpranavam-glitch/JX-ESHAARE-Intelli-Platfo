@@ -16,6 +16,7 @@ import { SovereignVoiceListener } from './components/SovereignVoiceListener';
 import { HapticPatternEditor } from './components/HapticPatternEditor';
 import { PowerEfficiencyState } from './components/PowerEfficiencyScheduler';
 import { GoogleMapsPlacesWeatherHub } from './components/GoogleMapsPlacesWeatherHub';
+import { AgentsConnectView } from './components/AgentsConnectView';
 import { AuthProvider } from './context/AuthContext';
 import { jarvisAudio } from './utils/audioSynthesizer';
 import {
@@ -635,6 +636,10 @@ export default function App() {
 
         {/* Main Workspace Body */}
         <main className="flex-1 p-3 sm:p-4 md:p-6 max-w-7xl w-full mx-auto">
+          {activeTab === 'agents' && (
+            <AgentsConnectView />
+          )}
+
           {activeTab === 'maps' && (
             <GoogleMapsPlacesWeatherHub />
           )}

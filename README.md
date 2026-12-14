@@ -39,21 +39,24 @@ and deploy to GitHub Pages with **zero paid services and zero API keys**.
 The live site is GitHub Pages on the `gh-pages` branch, built entirely from this repository.
 No Vercel, no paid hosting, no API keys.
 
+**Hierarchy: JARVIS-OS is the master app at the site root.** The JARVAS core SPA is integrated
+into it as the "JARVAS Agents" module tab and also served standalone under `agents/`.
+
 ```bash
-# Combined production build (installs deps, builds core + jarvis-os into dist/)
+# Combined production build (installs deps, builds jarvis-os + core into dist/)
 npm run build
 
 # GitHub Pages build (correct base paths + SPA fallback)
-JX_BASE=/JX-ESHAARE-Intelli-Platfo/ JARVIS_OS_BASE=/JX-ESHAARE-Intelli-Platfo/jarvis-os/ npm run build
+JX_SITE_BASE=/JX-ESHAARE-Intelli-Platfo/ npm run build
 
 # Local dev
-cd apps/jarvas-core && npm install && npm run dev
 cd apps/jarvis-os && npm install && npm run dev
+cd apps/jarvas-core && npm install && npm run dev
 ```
 
-`dist/` output: core SPA at the root, JARVIS-OS applet under `dist/jarvis-os/`, plus `404.html`
-(copies of `index.html`) for SPA fallback. Deploy = commit `dist/` contents (with a `.nojekyll`)
-to the orphan `gh-pages` branch.
+`dist/` output: JARVIS-OS at the root, JARVAS core under `dist/agents/`, plus `404.html`
+(a copy of the JARVIS-OS `index.html`) for SPA fallback. Deploy = commit `dist/` contents
+(with a `.nojekyll`) to the orphan `gh-pages` branch.
 
 ## Notes
 

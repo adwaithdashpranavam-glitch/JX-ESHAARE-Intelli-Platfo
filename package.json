@@ -7,9 +7,9 @@
     "install:core": "npm --prefix apps/jarvas-core install --no-audit --no-fund",
     "install:jarvis-os": "npm --prefix apps/jarvis-os install --no-audit --no-fund",
     "install:all": "npm run install:core && npm run install:jarvis-os",
-    "build:core": "npm run install:core && JX_OUT_DIR=../../dist npm --prefix apps/jarvas-core run build",
-    "build:jarvis-os": "npm run install:jarvis-os && JARVIS_OS_OUT_DIR=../../dist/jarvis-os npm --prefix apps/jarvis-os run build:embedded",
-    "build": "npm run build:core && npm run build:jarvis-os && cp dist/index.html dist/404.html",
+    "build:jarvis-os": "npm run install:jarvis-os && JARVIS_OS_BASE=${JX_SITE_BASE:-/} JARVIS_OS_OUT_DIR=../../dist npm --prefix apps/jarvis-os run build:embedded",
+    "build:core": "npm run install:core && JX_BASE=${JX_SITE_BASE:-/}agents/ JX_OUT_DIR=../../dist/agents npm --prefix apps/jarvas-core run build",
+    "build": "npm run build:jarvis-os && npm run build:core && cp dist/index.html dist/404.html",
     "clean": "rm -rf dist apps/jarvas-core/dist apps/jarvis-os/dist",
     "typecheck:core": "npm --prefix apps/jarvas-core run typecheck",
     "typecheck:jarvis-os": "npm --prefix apps/jarvis-os run lint"

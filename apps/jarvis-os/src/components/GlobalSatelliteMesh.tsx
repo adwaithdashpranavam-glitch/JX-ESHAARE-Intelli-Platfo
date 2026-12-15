@@ -15,7 +15,7 @@ import {
   Layers
 } from 'lucide-react';
 import { jarvisAudio } from '../utils/audioSynthesizer';
-import { subscribeRealSatellites, probeTleRtt } from '../lib/realSatellites';
+import { subscribeRealSatellites, probeTleRtt, type RealSnapshot } from '../lib/realSatellites';
 
 export interface MeshSatellite {
   id: string;
@@ -108,6 +108,7 @@ export const GlobalSatelliteMesh: React.FC = () => {
   const [selectedSatelliteId, setSelectedSatelliteId] = useState<string>('');
   const [isLiveTelemetryPinging, setIsLiveTelemetryPinging] = useState(false);
   const [pingHistory, setPingHistory] = useState<number[]>([]);
+  const [feed, setFeed] = useState<RealSnapshot | null>(null);
   const [userGpsStatus, setUserGpsStatus] = useState<'IDLE' | 'LOCATING' | 'SUCCESS' | 'ERROR'>('IDLE');
 
   // Selected Satellite object & calculated link telemetry
@@ -167,6 +168,7 @@ export const GlobalSatelliteMesh: React.FC = () => {
   // LIVE mesh: positions stream from real SGP4 propagation of NORAD elements (1 s cadence)
   useEffect(() => {
     return subscribeRealSatellites((snap) => {
+      setFeed(snap);
       if (snap.mesh.length) setActiveSatellites(snap.mesh);
     });
   }, []);
@@ -500,9 +502,12 @@ export const GlobalSatelliteMesh: React.FC = () => {
               <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-950/80 text-emerald-300 border border-emerald-500/30 font-mono">
                 Real-Time RTT
               </span>
+              <span className={`text-[10px] px-2 py-0.5 rounded-full font-mono border ${feed?.source === 'live-tle' ? 'bg-emerald-950/80 text-emerald-300 border-emerald-500/30' : 'bg-amber-950/60 text-amber-300 border-amber-500/30'}`}>
+                ● {feed?.statusMessage ?? 'CONNECTING…'}
+              </span>
             </div>
             <p className="text-[11px] text-neutral-400">
-              Mapping geodesic latency arcs, slant range light transit, and ionospheric delay across orbital constellations.
+              {activeSatellites.length} real satellites propagated via SGP4 from NORAD elements — slant-range light transit and ionospheric delay computed from live geometry.
             </p>
           </div>
         </div>

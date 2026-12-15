@@ -12,6 +12,7 @@
  * Propagation is genuine SGP4 from the live TLEs via satellite.js (MIT).
  */
 import * as satellite from 'satellite.js';
+import tleSnapshot from '../data/tleSnapshot.json';
 
 const TLE_API = 'https://tle.ivanstanojevic.me/api/tle';
 const KP_URL = 'https://services.swpc.noaa.gov/json/planetary_k_index_1m.json';
@@ -70,7 +71,8 @@ export interface RealMeshSatellite {
 
 export interface RealSnapshot {
   ready: boolean;
-  source: 'live-tle' | 'cache' | 'acquiring';
+  source: 'live-tle' | 'cache' | 'snapshot' | 'acquiring';
+  statusMessage: string;
   fetchedAt: number | null;
   trackedCount: number;
   nodes: RealSatelliteNode[];
@@ -90,6 +92,7 @@ interface SatrecEntry {
 const state: RealSnapshot = {
   ready: false,
   source: 'acquiring',
+  statusMessage: 'Initializing live satellite engine…',
   fetchedAt: null,
   trackedCount: 0,
   nodes: [],
@@ -103,6 +106,7 @@ const state: RealSnapshot = {
 
 let satrecs: SatrecEntry[] = [];
 let engineTimer: ReturnType<typeof setInterval> | null = null;
+let liveRetryTimer: ReturnType<typeof setInterval> | null = null;
 const subscribers = new Set<(snap: RealSnapshot) => void>();
 let kpFetchAt = 0;
 
@@ -150,11 +154,11 @@ async function fetchTlePage(page: number): Promise<TleRecord[]> {
   return (data.member || []).filter((r) => r.line1 && r.line2);
 }
 
-async function acquireTleCatalog(): Promise<void> {
+async function acquireTleCatalog(): Promise<boolean> {
   const cached = readCache();
   if (cached && Date.now() - cached.fetchedAt < TLE_TTL_MS) {
     ingestTleRecords(cached.records, cached.fetchedAt, 'cache');
-    return;
+    return true;
   }
   try {
     const pages = await Promise.all(Array.from({ length: PAGES }, (_, i) => fetchTlePage(i + 1)));
@@ -163,9 +167,11 @@ async function acquireTleCatalog(): Promise<void> {
     const fetchedAt = Date.now();
     writeCache(records, fetchedAt);
     ingestTleRecords(records, fetchedAt, 'live-tle');
+    return true;
   } catch {
     if (cached) ingestTleRecords(cached.records, cached.fetchedAt, 'cache');
-    // else: stay in 'acquiring' — no fabricated data will ever be shown
+    // else: stay on the repo snapshot — real elements, clearly labeled, never fabricated
+    return false;
   }
 }
 
@@ -182,6 +188,11 @@ function ingestTleRecords(records: TleRecord[], fetchedAt: number, source: RealS
   state.fetchedAt = fetchedAt;
   state.source = source;
   state.ready = satrecs.length > 0;
+  state.statusMessage = source === 'live-tle'
+    ? `LIVE TLE — ${satrecs.length} objects (fetched ${new Date(fetchedAt).toLocaleTimeString()})`
+    : source === 'cache'
+      ? `CACHED TLE — ${satrecs.length} objects (offline, from last live fetch)`
+      : `SNAPSHOT TLE — ${satrecs.length} objects (repo build; live feed upgrading…)`;
 }
 
 // ---------- Physics ----------
@@ -235,6 +246,15 @@ function constellationFor(name: string): MeshConstellation | null {
 /** One SGP4 propagation pass over the whole tracked catalog at the given instant. */
 function propagateAll(now: Date): void {
   if (!satrecs.length) return;
+  try {
+    propagateAllInner(now);
+  } catch (err) {
+    state.statusMessage = `Engine error: ${err instanceof Error ? err.message : String(err)}`;
+    notify();
+  }
+}
+
+function propagateAllInner(now: Date): void {
   const gmst = satellite.gstime(now);
   const observerGd = {
     longitude: MASTER_STATION.lon * D2R,
@@ -250,21 +270,23 @@ function propagateAll(now: Date): void {
   for (const entry of satrecs) {
     try {
       const pv = satellite.propagate(entry.satrec, now);
-      if (!pv?.position) continue;
-      const geo = satellite.eciToGeodetic(pv.position, gmst);
+      const pos = pv && typeof pv.position !== 'boolean' ? pv.position : null;
+      const vel = pv && typeof pv.velocity !== 'boolean' ? pv.velocity : null;
+      if (!pos) continue;
+      const geo = satellite.eciToGeodetic(pos, gmst);
       const lat = satellite.degreesLat(geo.latitude);
       const lon = satellite.degreesLong(geo.longitude);
       const altKm = geo.height;
       if (!isFinite(lat) || !isFinite(lon) || !isFinite(altKm) || altKm <= 0 || altKm > 40000) continue;
 
-      const ecf = satellite.eciToEcf(pv.position, gmst);
+      const ecf = satellite.eciToEcf(pos, gmst);
       const look = satellite.ecfToLookAngles(observerGd, ecf);
       const elev = look.elevation * R2D;
       const slantKm = look.rangeSat;
       const freqMhz = constellationFor(entry.record.name) === 'Iridium-NEXT' ? 1620 : 12000;
       const { rssiDbm, snrDb } = linkBudget(slantKm, freqMhz);
-      const velocityKmS = pv.velocity
-        ? Number(Math.sqrt(pv.velocity.x ** 2 + pv.velocity.y ** 2 + pv.velocity.z ** 2).toFixed(2))
+      const velocityKmS = vel
+        ? Number(Math.sqrt(vel.x ** 2 + vel.y ** 2 + vel.z ** 2).toFixed(2))
         : 0;
       const periodMinutes = Number(((2 * Math.PI) / entry.satrec.no).toFixed(1));
 
@@ -331,14 +353,16 @@ function propagateAll(now: Date): void {
   if (iss) {
     try {
       const pv = satellite.propagate(iss.satrec, now);
-      if (pv?.position) {
-        const geo = satellite.eciToGeodetic(pv.position, gmst);
+      const issPos = pv && typeof pv.position !== 'boolean' ? pv.position : null;
+      const issVel = pv && typeof pv.velocity !== 'boolean' ? pv.velocity : null;
+      if (issPos) {
+        const geo = satellite.eciToGeodetic(issPos, gmst);
         state.issPosition = {
           lat: Number(satellite.degreesLat(geo.latitude).toFixed(3)),
           lon: Number(satellite.degreesLong(geo.longitude).toFixed(3)),
           altKm: Number(geo.height.toFixed(1)),
-          velocityKmS: pv.velocity
-            ? Number(Math.sqrt(pv.velocity.x ** 2 + pv.velocity.y ** 2 + pv.velocity.z ** 2).toFixed(2))
+          velocityKmS: issVel
+            ? Number(Math.sqrt(issVel.x ** 2 + issVel.y ** 2 + issVel.z ** 2).toFixed(2))
             : 0,
         };
       }
@@ -394,8 +418,9 @@ export function nextPasses(lat: number, lon: number, limit = 6): Array<{ name: s
         const when = new Date(now + t * 60000);
         const gmst = satellite.gstime(when);
         const pv = satellite.propagate(entry.satrec, when);
-        if (!pv?.position) break;
-        const ecf = satellite.eciToEcf(pv.position, gmst);
+        const passPos = pv && typeof pv.position !== 'boolean' ? pv.position : null;
+        if (!passPos) break;
+        const ecf = satellite.eciToEcf(passPos, gmst);
         const look = satellite.ecfToLookAngles(observerGd, ecf);
         if (look.elevation * R2D > 10) {
           passes.push({
@@ -417,10 +442,27 @@ export function nextPasses(lat: number, lon: number, limit = 6): Array<{ name: s
 
 export function startRealSatelliteEngine(): void {
   if (engineTimer) return;
-  void acquireTleCatalog().then(() => {
-    propagateAll(new Date());
-    void refreshKpIndex();
-  });
+
+  // 1. Instant boot from the real TLE snapshot committed with this build —
+  //    satellites are on-screen immediately, propagated with genuine elements.
+  try {
+    const snapshotRecords = tleSnapshot as unknown as TleRecord[];
+    if (Array.isArray(snapshotRecords) && snapshotRecords.length) {
+      ingestTleRecords(snapshotRecords, Date.now(), 'snapshot');
+    }
+  } catch { /* snapshot unavailable — live fetch below still applies */ }
+  propagateAll(new Date());
+  void refreshKpIndex();
+
+  // 2. Upgrade to the live feed (retries every 60 s until it connects).
+  const tryLive = () => {
+    void acquireTleCatalog().then((ok) => {
+      if (ok) propagateAll(new Date());
+    });
+  };
+  tryLive();
+  liveRetryTimer = setInterval(tryLive, 60_000);
+
   engineTimer = setInterval(() => {
     propagateAll(new Date());
     void refreshKpIndex();
@@ -456,7 +498,7 @@ export function realTelemetry(): Record<string, unknown> | null {
     latencyMs: state.lastMeasuredRttMs ?? Math.round((top.slantRangeKm / 299792.458) * 1000 * 2 + 8),
     offlinePacketsQueued: 0,
     kpIndex: kp,
-    dataSource: state.source === 'live-tle' ? 'LIVE TLE (fetched over network)' : 'CACHED TLE (last successful fetch)',
+    dataSource: state.statusMessage,
     tleUpdatedAt: state.fetchedAt,
   };
 }

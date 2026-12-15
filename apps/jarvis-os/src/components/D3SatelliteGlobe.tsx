@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as d3 from 'd3';
 import { Globe, Satellite, Signal, Radio, RotateCcw, Maximize2, Zap } from 'lucide-react';
 import { jarvisAudio } from '../utils/audioSynthesizer';
-import { subscribeRealSatellites } from '../lib/realSatellites';
+import { subscribeRealSatellites, type RealSnapshot } from '../lib/realSatellites';
 
 export interface SatelliteNode {
   id: string;
@@ -126,10 +126,12 @@ export const D3SatelliteGlobe: React.FC<D3SatelliteGlobeProps> = ({
   const [isAutoRotating, setIsAutoRotating] = useState(true);
   const [satellites, setSatellites] = useState<SatelliteNode[]>([]);
   const [activeSignalDensity, setActiveSignalDensity] = useState<number>(0);
+  const [feed, setFeed] = useState<RealSnapshot | null>(null);
 
   // LIVE satellite engine: real NORAD TLE elements + SGP4 propagation. No synthetic fallback.
   useEffect(() => {
     return subscribeRealSatellites((snap) => {
+      setFeed(snap);
       if (snap.nodes.length) {
         setSatellites(snap.nodes);
         setSelectedSat((prev) => {
@@ -446,7 +448,10 @@ export const D3SatelliteGlobe: React.FC<D3SatelliteGlobeProps> = ({
             </span>
           </div>
           <span className="text-[10px] text-cyan-400/80 font-mono-code">
-            D3.JS ORTHOGRAPHIC SPATIAL RADAR | 6 BIRDS TRACKED
+            SGP4 LIVE RADAR | {satellites.length} REAL OBJECTS · {feed?.satellitesInView ?? 0} IN VIEW
+          </span>
+          <span className={`text-[10px] font-mono-code px-1.5 rounded ${feed?.source === 'live-tle' ? 'text-emerald-400 bg-emerald-950/60' : 'text-amber-400 bg-amber-950/40'}`}>
+            ● {feed?.statusMessage ?? 'CONNECTING…'}
           </span>
         </div>
 

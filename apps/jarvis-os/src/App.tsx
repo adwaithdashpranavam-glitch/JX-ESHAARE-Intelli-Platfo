@@ -17,6 +17,7 @@ import { HapticPatternEditor } from './components/HapticPatternEditor';
 import { PowerEfficiencyState } from './components/PowerEfficiencyScheduler';
 import { GoogleMapsPlacesWeatherHub } from './components/GoogleMapsPlacesWeatherHub';
 import { AgentsConnectView } from './components/AgentsConnectView';
+import { SamsungHealthHub } from './components/SamsungHealthHub';
 import { AuthProvider } from './context/AuthContext';
 import { jarvisAudio } from './utils/audioSynthesizer';
 import {
@@ -642,6 +643,10 @@ export default function App() {
 
           {activeTab === 'maps' && (
             <GoogleMapsPlacesWeatherHub />
+          )}
+
+          {activeTab === 'health' && (
+            <SamsungHealthHub />
           )}
 
           {activeTab === 'hud' && (
